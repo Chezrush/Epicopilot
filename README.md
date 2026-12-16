@@ -26,7 +26,7 @@ Projet professionnel PGE3 — Epitech Paris, 2026-2027 — réalisé en binôme.
 
 Le but est de faire voler notre Tiny Whoop avec une IA. Un ordinateur récupère en temps réel le flux vidéo du drone et envoie les commandes à la radiocommande. L'IA garde le drone stable alors qu'il est en mode **Acro** (aucune stabilisation automatique par défaut). Elle repère une personne, la suit et exécute des figures et des plans cinématiques commandés depuis une station web.
 
-L'IA s'entraîne d'abord sur le simulateur **Uncrashed** à partir de vols enregistrés, puis passe sur le vrai drone.
+**Approche retenue** (voir [`docs/adr/`](./docs/adr/)) : la *perception* s'appuie sur des modèles **pré-entraînés** (YOLO-Pose, Depth Anything V2) ; le *pilotage* est assuré par des **lois de commande explicites** (stabilisation Acro, suivi, orbite, survol) exposées via un **SDK** et bridées par un **contrôleur de sécurité**. Un modèle de pilotage **appris** (clonage de comportement sur des vols enregistrés dans **Uncrashed**) est exploré **en bonus**, jamais comme pilote principal — l'énoncé exige des lois de commande explicables et un ajout d'ordre en direct via le SDK.
 
 ## Objectifs
 
@@ -55,7 +55,7 @@ Epicopilot/
 ├── ia/                 # Toute la partie intelligence artificielle
 │   ├── perception/     # Vision : détection et suivi de personne, profondeur, obstacles
 │   ├── control/        # Contrôle : stabilisation Acro, boucle temps réel, sécurité
-│   └── training/       # Dataset, scripts d'entraînement et de fine-tuning
+│   └── training/       # Dataset de vol + modèle de pilotage appris (bonus)
 ├── sdk/                # Kit de comportements de vol (suivi, orbite, survol…)
 ├── bridge/             # Pont matériel : radio (CRSF / manette virtuelle) et capture vidéo, simulateur et vrai drone
 ├── web/                # Station de contrôle web (HUD, ordres, débriefing)
@@ -69,39 +69,39 @@ Epicopilot/
 
 Le projet suit quatre étapes, calées sur les suivis obligatoires de l'énoncé.
 
+> Suivi détaillé : [tableau GitHub Projects](https://github.com/Chezrush/Epicopilot/projects) (tickets par milestone `Suivi 1-4`).
+
 ### Étape 1 — Setup *(novembre 2026, Suivi 1)*
 
-- [x] Simuler la radiocommande : manette virtuelle qui envoie les 4 axes (Roll, Pitch, Yaw, Throttle) au simulateur
-- [ ] Capturer le flux vidéo du simulateur
-- [ ] Choisir le modèle de base et préparer son fine-tuning
-- [ ] Mettre en place toute l'infrastructure IA pour pouvoir lancer l'entraînement : environnement, pipeline de données, scripts
-- [ ] Mettre en place le dépôt, le tableau GitHub Projects et la CI
+- [x] Pont manette → simulateur : envoi des 4 axes (Roll, Pitch, Yaw, Throttle)
+- [x] Capture du flux vidéo (simulateur / écran)
+- [x] Modèles de perception choisis : YOLO-Pose + Depth Anything V2
+- [x] Dépôt, tableau GitHub Projects et CI en place
+- [x] Premiers ADR (pont radio CRSF)
 
-### Étape 2 — Entraînement *(décembre 2026, Suivi 2)*
+### Étape 2 — Cœur technique *(décembre 2026, Suivi 2)*
 
-- [ ] Créer le dataset : enregistrer l'écran pendant des vols manuels, en capturant à la fois la vidéo et les commandes des sticks, pour que l'IA apprenne à partir de ces vols
-- [ ] Nettoyer et annoter le dataset
-- [ ] Lancer l'entraînement sur le simulateur Uncrashed à partir des vols enregistrés
-- [ ] Obtenir un premier vol stable en mode Acro dans le simulateur
-- [ ] Mesurer la latence de la boucle de contrôle (objectif : moins de 30 ms, entre 30 et 60 Hz)
+- [x] Détection de la personne (YOLO-Pose) + squelette
+- [x] Carte de profondeur des obstacles (Depth Anything V2) + grille
+- [ ] Maintien stable en mode Acro en simulateur (contrôleur **explicite**)
+- [ ] Latence de la boucle de contrôle mesurée (< 30 ms, 30-60 Hz)
+- [ ] Station web déployée
+- [ ] *(bonus, en parallèle)* Enregistrer un dataset de vols pour le modèle appris
 
-### Étape 3 — Test *(janvier 2027, Suivi 3)*
+### Étape 3 — SDK & premier comportement *(janvier 2027, Suivi 3)*
 
-- [ ] Tester sur le vrai drone avec la vraie radiocommande
-- [ ] Entraîner l'IA sur les figures à apprendre
-- [ ] Développer la partie web : station de contrôle, HUD, panneau d'ordres
-- [ ] Ajouter les fonctionnalités supplémentaires :
-  - [ ] Tourner autour de la personne (orbite)
-  - [ ] Plans classiques de drone (survol, travelling arrière…)
-  - [ ] Détection et évitement d'obstacles
+- [ ] SDK (consignes Acro + ordres web) et mode développeur (replay sans drone)
+- [ ] Contrôleur de sécurité (vitesse max, bulle 1,5 m, arrêt obstacle)
+- [ ] Comportement 1 : Suivi dynamique + évitement d'obstacles
+- [ ] Connexion testée avec la vraie radiocommande et le drone
+- [ ] Partie web (HUD, panneau d'ordres) et charte graphique
 
 ### Étape 4 — Validation *(février 2027, Suivi 4 puis soutenance)*
 
-- [ ] Terminer l'entraînement sur toutes les fonctionnalités
-- [ ] Tester le projet en conditions réelles
-- [ ] Rendre le projet conforme au RGPD et à la réglementation
-- [ ] Lancer les tests de charge et de performance (FPS, latence) et l'audit d'accessibilité
-- [ ] Finaliser la documentation et préparer la soutenance
+- [ ] Comportement 2 : Orbite 360° + Survol au-dessus
+- [ ] *(bonus)* 3ᵉ comportement : modèle de pilotage appris
+- [ ] Tests de charge/performance (FPS, latence) et audit d'accessibilité
+- [ ] Conformité RGPD, documentation complète et préparation de la soutenance
 
 ## Installation
 
@@ -133,9 +133,13 @@ Cette section décrira pas à pas :
 
 > Déclaration obligatoire (charte IA du groupe IONIS), à compléter au fil du projet.
 
-| Outil / modèle | Utilisation |
-|---|---|
-| *Model maison de réseau de neurone* | *code, tests, documentation, poids de modèles…* |
+| Outil / modèle | Utilisation | Licence |
+|---|---|---|
+| YOLO26-Pose (Ultralytics) | Détection et pose de la personne (perception) | AGPL-3.0 |
+| Depth Anything V2 Small | Carte de profondeur des obstacles (perception) | Apache-2.0 |
+| ByteTrack | Suivi multi-objets (identifiant de cible) | — |
+| PyTorch · Transformers · OpenCV | Exécution des modèles, traitement d'image | — |
+| Claude (Claude Code) | Aide au code, aux tests et à la documentation | — |
 
 ## Équipe
 
