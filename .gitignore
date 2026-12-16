@@ -157,3 +157,11 @@ desktop.ini
 # Fichiers Office temporaires (ouverture du .pptx de l'énoncé)
 # -----------------------------------------------------------------------------
 ~$*
+
+# Datasets de vol (jamais versionnés)
+datasets/
+
+# Artefacts d'outillage (ne jamais versionner)
+ruvector.db
+**/.swarm/
+**/.claude-flow/
